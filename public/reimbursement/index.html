@@ -25,10 +25,18 @@ function configureInvoice(invoice){
 }
 async function pagesFetch(path,options={}){
   if(!path.startsWith('/api/'))throw Error('接口地址无效');
-  const headers=new Headers(options.headers);
-  const token=sessionStorage.getItem(sessionKey);
-  if(token)headers.set('Authorization','Bearer '+token);
-  try{return await fetch(apiOrigin+path,{...options,headers,credentials:'omit',cache:'no-store'})}
+  const body=new FormData();
+  if(options.body instanceof FormData){
+    for(const [name,value] of options.body)body.append(name,value);
+  }
+  body.set('_pagesRequest',JSON.stringify({
+    path,method:options.method||'GET',token:sessionStorage.getItem(sessionKey),
+    body:typeof options.body==='string'?options.body:undefined,
+  }));
+  try{
+    if(path==='/api/pages-status')return await fetch(apiOrigin+path,{credentials:'omit',cache:'no-store'});
+    return await fetch(apiOrigin+'/api/pages-request',{method:'POST',body,credentials:'omit',cache:'no-store'});
+  }
   catch{throw Error('当前网络无法连接报销后台，请换一个网络后重试。')}
 }
 async function api(u,o={}){const r=await pagesFetch(u,o);let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||'操作失败');return d}const money=n=>'¥'+Number(n||0).toFixed(2);const day=v=>v?new Date(v).toLocaleDateString('zh-CN'):'';function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2200)}function pill(s){const m={pending:['待确认','yellow'],approved:['已通过',''],rejected:['需补充','red']},x=m[s]||[s,'gray'];return '<span class="pill '+x[1]+'">'+x[0]+'</span>'}
